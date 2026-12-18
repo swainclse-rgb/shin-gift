@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>christmas gift</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    background: radial-gradient(circle at top, #18233f 0%, #090d1a 100%);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #f3f6ff;
+  }
+  #scene-box { width: 100%; height: 100%; }
+
+  #tip {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13, 19, 36, 0.75);
+    border: 1px solid rgba(186, 214, 255, 0.3);
+    color: #dce9ff;
+    padding: 9px 18px;
+    border-radius: 30px;
+    font-size: 14px;
+    z-index: 10;
+    text-align: center;
+  }
+
+  #wishBox {
+    position: fixed;
+    bottom: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 500px;
+    background: rgba(15, 22, 42, 0.9);
+    border: 1px solid rgba(255, 214, 138, 0.45);
+    border-radius: 12px;
+    padding: 13px 16px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #ffe9be;
+    display: none;
+    z-index: 12;
+  }
+  #wishBox.show { display: block; }
+
+  #btns {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    gap: 8px;
+    z-index: 10;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 94%;
+  }
+  #btns.show { display: flex; }
+
+  button {
+    background: rgba(20, 29, 54, 0.85);
+    color: #e6efff;
+    border: 1px solid rgba(186, 214, 255, 0.35);
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  button:hover {
+    background: rgba(235, 189, 98, 0.25);
+    border-color: #f5c96b;
+  }
+
+  #letterModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 16, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 30;
+  }
+  #letterModal.open { display: flex; }
+
+  .card-paper {
+    width: 100%;
+    max-width: 460px;
+    background: #f8f5ef;
+    color: #1f2430;
+    border-radius: 14px;
+    padding: 28px 26px;
+    font-family: Georgia, serif;
+    line-height: 1.65;
+    border-top: 5px solid #d4a44d;
+  }
+  .card-paper h3 {
+    font-size: 20px;
+    margin-bottom: 12px;
+    color: #1c2b4a;
+  }
+  .card-paper p { margin-bottom: 12px; font-size: 15px; }
+  .card-btns {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 18px;
+  }
+  .save-btn { background: #1c2b4a; color: #fff3d6; border-color: #1c2b4a; }
+  .close-btn { background: #e6e1d5; color: #1f2430; border-color: #c9c1b0; }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="scene-box"></div>
+<div id="tip">tap the capsule to open</div>
+<div id="wishBox"></div>
+
+<div id="btns">
+  <button id="backBtn">back</button>
+  <button id="musicBtn">play song</button>
+  <button id="shakeBtn">shake lantern</button>
+  <button id="letterBtn">open letter</button>
+</div>
+
+<div id="letterModal">
+  <div class="card-paper">
+    <h3>Sean,</h3>
+    <p>Merry Christmas! I will always be rooting for your success.</p>
+    <p>Do whatever makes you happy, and remember to take care of yourself. I wish you and your family the best.</p>
+    <p>Sorry I am not that good at coding yet, lol. I spent 3 hours making this.</p>
+    <div class="card-btns">
+      <button class="close-btn" id="closeLetter">Close</button>
+      <button class="save-btn" id="keepLetter">Keep this letter</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const wrap = document.getElementById('scene-box');
+const tip = document.getElementById('tip');
+const wishBox = document.getElementById('wishBox');
+const btns = document.getElementById('btns');
+const modal = document.getElementById('letterModal');
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0b1020, 0.042);
+
+const cam = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+const targetPos = new THREE.Vector3(0, 3.2, 7.6);
+const targetLook = new THREE.Vector3(0, 0.9, 0);
+const lookNow = new THREE.Vector3(0, 0.9, 0);
+cam.position.copy(targetPos);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+wrap.appendChild(renderer.domElement);
+
+// lights
+scene.add(new THREE.AmbientLight(0xaec8ff, 0.55));
+const mainLight = new THREE.PointLight(0xffcf87, 16, 22, 1.5);
+mainLight.position.set(2.5, 4.5, 3.2);
+mainLight.castShadow = true;
+scene.add(mainLight);
+
+const backLight = new THREE.DirectionalLight(0x6ea8ff, 1.4);
+backLight.position.set(-5, 4, -5);
+scene.add(backLight);
+
+// floor
+const floor = new THREE.Mesh(
+  new THREE.CylinderGeometry(5.6, 5.9, 0.32, 64),
+  new THREE.MeshStandardMaterial({ color: 0x182138, roughness: 0.35, metalness: 0.35 })
+);
+floor.position.y = -0.16;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(5.6, 0.04, 16, 96),
+  new THREE.MeshStandardMaterial({ color: 0xe6be68, metalness: 0.8, roughness: 0.25 })
+);
+ring.rotation.x = Math.PI / 2;
+ring.position.y = 0.01;
+scene.add(ring);
+
+// stars background
+const starGeo = new THREE.BufferGeometry();
+const starArr = new Float32Array(240 * 3);
+for (let i = 0; i < 240; i++) {
+  starArr[i * 3] = (Math.random() - 0.5) * 26;
+  starArr[i * 3 + 1] = Math.random() * 14 - 1;
+  starArr[i * 3 + 2] = (Math.random() - 0.5) * 20 - 3;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starArr, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdce8ff, size: 0.08, transparent: true, opacity: 0.8 }));
+scene.add(stars);
+
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9ad57, metalness: 0.78, roughness: 0.24 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xaad0ff, transparent: true, opacity: 0.32, roughness: 0.08 });
+
+// first capsule before opening
+const cap = new THREE.Group();
+const capBase = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.45, 36), goldMat);
+capBase.position.y = 0.7;
+capBase.castShadow = true;
+cap.add(capBase);
+
+const capTop = new THREE.Mesh(new THREE.SphereGeometry(1.02, 36, 24, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
+capTop.position.y = 0.92;
+cap.add(capTop);
+
+const gem = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.42, 0),
+  new THREE.MeshStandardMaterial({ color: 0xffd782, emissive: 0xffa833, emissiveIntensity: 1.2 })
+);
+gem.position.y = 1.25;
+cap.add(gem);
+cap.userData.id = 'cap';
+scene.add(cap);
+
+// main items hidden at first
+const items = new THREE.Group();
+items.visible = false;
+scene.add(items);
+
+// turntable
+const turntable = new THREE.Group();
+turntable.position.set(-2.55, 0, 0.4);
+const deck = new THREE.Mesh(
+  new THREE.BoxGeometry(1.8, 0.22, 1.8),
+  new THREE.MeshStandardMaterial({ color: 0x222c46, roughness: 0.4, metalness: 0.3 })
+);
+deck.position.y = 0.11;
+deck.castShadow = true;
+turntable.add(deck);
+
+const disc = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.72, 0.72, 0.05, 40),
+  new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.2, metalness: 0.5 })
+);
+disc.position.y = 0.25;
+turntable.add(disc);
+
+const label = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 32), goldMat);
+label.position.y = 0.255;
+turntable.add(label);
+
+const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.9), goldMat);
+arm.position.set(0.62, 0.32, -0.2);
+arm.rotation.y = 0.35;
+turntable.add(arm);
+turntable.userData.id = 'music';
+items.add(turntable);
+
+// lantern
+const lantern = new THREE.Group();
+lantern.position.set(0, 0, 0.6);
+const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 0.28, 32), goldMat);
+lBase.position.y = 0.14;
+lantern.add(lBase);
+
+const lGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.35, 24), glassMat);
+lGlass.position.y = 0.95;
+lantern.add(lGlass);
+
+const lTop = new THREE.Mesh(new THREE.ConeGeometry(0.76, 0.45, 24), goldMat);
+lTop.position.y = 1.85;
+lantern.add(lTop);
+
+const bulb = new THREE.Mesh(
+  new THREE.SphereGeometry(0.28, 24, 24),
+  new THREE.MeshStandardMaterial({ color: 0xffe4a3, emissive: 0xffb347, emissiveIntensity: 1.4 })
+);
+bulb.position.y = 0.92;
+lantern.add(bulb);
+
+const sGeo = new THREE.BufferGeometry();
+const sArr = new Float32Array(90 * 3);
+for (let i = 0; i < 90; i++) {
+  sArr[i * 3] = (Math.random() - 0.5) * 0.9;
+  sArr[i * 3 + 1] = 0.35 + Math.random() * 1.2;
+  sArr[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
+}
+sGeo.setAttribute('position', new THREE.BufferAttribute(sArr, 3));
+const sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffdf8e, size: 0.075, transparent: true }));
+lantern.add(sparks);
+lantern.userData.id = 'lantern';
+items.add(lantern);
+
+// letter card
+const noteObj = new THREE.Group();
+noteObj.position.set(2.55, 0.06, 0.4);
+const cardMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(1.5, 0.08, 1.05),
+  new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.8 })
+);
+cardMesh.position.y = 0.04;
+cardMesh.castShadow = true;
+noteObj.add(cardMesh);
+
+const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 24), goldMat);
+seal.position.set(0, 0.095, 0.14);
+noteObj.add(seal);
+noteObj.userData.id = 'letter';
+items.add(noteObj);
+
+const wishes = [
+  '"Training Wheels" is about taking a vulnerable step and trusting someone even without a guarantee.',
+  'Wishing you a brighter future.',
+  'Enjoy every moment, because we only get to be young once.',
+  'Shin, I hope you achieve everything you want in life.'
+];
+let wIdx = 0;
+let shakeAmt = 0;
+let opened = false;
+let spinning = false;
+let playing = false;
+
+function nextWish() {
+  wishBox.textContent = wishes[wIdx % wishes.length];
+  wishBox.classList.add('show');
+  wIdx++;
+  shakeAmt = 0.35;
+}
+
+function playSong() {
+  if (playing) return;
+  playing = true;
+  spinning = true;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const G4=392, A4=440, B4=493.88, C5=523.25, D5=587.33, E5=659.25, F5s=739.99;
+  const notes = [
+    [G4,0.35],
+    [C5,0.35],[C5,0.18],[D5,0.18],[C5,0.18],[B4,0.18],[A4,0.35],[A4,0.35],
+    [A4,0.35],[D5,0.35],[D5,0.18],[E5,0.18],[D5,0.18],[C5,0.18],[B4,0.35],[G4,0.35],
+    [G4,0.35],[E5,0.35],[E5,0.18],[F5s,0.18],[E5,0.18],[D5,0.18],[C5,0.35],[A4,0.35],
+    [G4,0.18],[G4,0.18],[A4,0.35],[D5,0.35],[B4,0.35],[C5,0.7]
+  ];
+  let t = ctx.currentTime + 0.05;
+  notes.forEach(([f, d]) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    osc.connect(g);
+    g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d * 0.9);
+    osc.start(t);
+    osc.stop(t + d);
+    t += d;
+  });
+  setTimeout(() => playing = false, (t - ctx.currentTime) * 1000 + 200);
+}
+
+function goView(v) {
+  if (v === 'all') {
+    targetPos.set(0, 3.0, 6.8);
+    targetLook.set(0, 0.7, 0.3);
+    tip.textContent = 'click the turntable, lantern, or note';
+  } else if (v === 'music') {
+    targetPos.set(-2.55, 2.0, 3.2);
+    targetLook.set(-2.55, 0.25, 0.4);
+    tip.textContent = 'playing: we wish you a merry christmas';
+    playSong();
+  } else if (v === 'lantern') {
+    targetPos.set(0, 2.1, 3.6);
+    targetLook.set(0, 0.95, 0.6);
+    tip.textContent = 'tap again for next wish';
+    nextWish();
+  } else if (v === 'letter') {
+    targetPos.set(2.55, 2.0, 2.9);
+    targetLook.set(2.55, 0.1, 0.4);
+    modal.classList.add('open');
+  }
+}
+
+const ray = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(mouse, cam);
+
+  const list = opened ? [turntable, lantern, noteObj] : [cap];
+  const hit = ray.intersectObjects(list, true);
+  if (!hit.length) return;
+
+  let obj = hit[0].object;
+  while (obj && !obj.userData.id) obj = obj.parent;
+  if (!obj) return;
+
+  if (obj.userData.id === 'cap' && !opened) {
+    opened = true;
+    items.visible = true;
+    btns.classList.add('show');
+    goView('all');
+  } else {
+    goView(obj.userData.id);
+  }
+});
+
+document.getElementById('backBtn').onclick = () => {
+  wishBox.classList.remove('show');
+  goView('all');
+};
+document.getElementById('musicBtn').onclick = () => goView('music');
+document.getElementById('shakeBtn').onclick = () => goView('lantern');
+document.getElementById('letterBtn').onclick = () => goView('letter');
+document.getElementById('closeLetter').onclick = () => modal.classList.remove('open');
+
+document.getElementById('keepLetter').onclick = () => {
+  const txt =
+    "Sean,\n\n" +
+    "Merry Christmas! I will always be rooting for your success.\n\n" +
+    "Do whatever makes you happy, and remember to take care of yourself. I wish you and your family the best.\n\n" +
+    "Sorry I am not that good at coding yet, lol. I spent 3 hours making this.\n";
+  const blob = new Blob([txt], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'note.txt';
+  a.click();
+};
+
+window.addEventListener('resize', () => {
+  cam.aspect = window.innerWidth / window.innerHeight;
+  cam.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function loop() {
+  requestAnimationFrame(loop);
+  const t = performance.now() * 0.001;
+
+  cam.position.lerp(targetPos, 0.06);
+  lookNow.lerp(targetLook, 0.06);
+  cam.lookAt(lookNow);
+
+  if (!opened) {
+    gem.rotation.y += 0.025;
+    gem.position.y = 1.25 + Math.sin(t * 2.2) * 0.08;
+  } else {
+    cap.position.lerp(new THREE.Vector3(0, 6.5, -2), 0.045);
+    cap.scale.lerp(new THREE.Vector3(0.01, 0.01, 0.01), 0.06);
+  }
+
+  if (spinning) {
+    disc.rotation.y += 0.04;
+    label.rotation.y += 0.04;
+  }
+
+  if (shakeAmt > 0.001) {
+    lantern.rotation.z = Math.sin(t * 45) * shakeAmt * 0.25;
+    shakeAmt *= 0.92;
+  } else {
+    lantern.rotation.z = 0;
+  }
+
+  sparks.rotation.y += 0.008;
+  stars.rotation.y += 0.0006;
+
+  renderer.render(scene, cam);
+}
+loop();
+</script>
+</body>
+</html>
+
+```
